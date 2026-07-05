@@ -1,0 +1,61 @@
+---
+- name: Install and configure Filebeat on web servers
+  hosts: webservers
+  become: yes
+  gather_facts: yes
+
+  vars:
+    filebeat_version: "7.17.9"
+    elk_private_ip: "192.168.1.14"  
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Download Filebeat .deb from Yandex mirror
+      get_url:
+        url: "https://mirror.yandex.ru/mirrors/elastic/7/pool/main/f/filebeat/filebeat-{{ filebeat_version }}-amd64.deb"
+        dest: "/tmp/filebeat-{{ filebeat_version }}-amd64.deb"
+        timeout: 300
+
+    - name: Install Filebeat
+      apt:
+        deb: "/tmp/filebeat-{{ filebeat_version }}-amd64.deb"
+        state: present
+
+    - name: Configure Filebeat to send logs to Logstash
+      copy:
+        dest: /etc/filebeat/filebeat.yml
+        content: |
+          filebeat.inputs:
+          - type: log
+            enabled: true
+            paths:
+              - /var/log/nginx/access.log
+              - /var/log/nginx/error.log
+
+          output.logstash:
+            hosts: ["{{ elk_private_ip }}:5044"]
+
+          setup.kibana:
+            host: "http://{{ elk_private_ip }}:5601"
+
+          setup.template.settings:
+            index.number_of_replicas: 0
+
+          setup.ilm.enabled: false
+      notify: Restart Filebeat
+
+    - name: Start and enable Filebeat
+      service:
+        name: filebeat
+        state: started
+        enabled: yes
+
+  handlers:
+    - name: Restart Filebeat
+      service:
+        name: filebeat
+        state: restarted

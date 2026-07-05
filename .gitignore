@@ -1,0 +1,56 @@
+# ===== TERRAFORM =====
+*.tfstate
+*.tfstate.backup
+*.tfstate.*.backup
+*.auto.tfvars
+*.auto.tfvars.json
+terraform.tfvars
+terraform.tfvars.json
+.terraform/
+override.tf
+override.tf.json
+override.d/
+_crash.log
+crash.log
+
+# ===== SENSITIVE =====
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+*.secret
+*.token
+
+# ===== ANSIBLE =====
+.retry
+*.retry
+ansible_facts/
+.vault_password
+
+# ===== SSH =====
+.ssh/
+known_hosts
+config
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.iml
+
+# ===== LOGS =====
+*.log
+logs/
+
+# ===== OS IMAGES =====
+*.iso
+*.qcow2
+*.img

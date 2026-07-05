@@ -1,0 +1,173 @@
+---
+- name: Install ELK Stack 7.17 (Yandex mirror)
+  hosts: elk
+  become: yes
+  gather_facts: yes
+
+  vars:
+    elk_version: "7.17.9"
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install prerequisites
+      apt:
+        name:
+          - wget
+          - gnupg
+          - apt-transport-https
+          - fontconfig
+          - libfontconfig1
+        state: present
+
+    - name: Install Java 11 (required for Elasticsearch 7.17)
+      apt:
+        name: openjdk-11-jdk
+        state: present
+
+    - name: Set Java 11 as default
+      shell: |
+        update-alternatives --set java /usr/lib/jvm/java-11-openjdk-amd64/bin/java
+        update-alternatives --set javac /usr/lib/jvm/java-11-openjdk-amd64/bin/javac
+
+    - name: Download Elasticsearch .deb from Yandex mirror
+      get_url:
+        url: "https://mirror.yandex.ru/mirrors/elastic/7/pool/main/e/elasticsearch/elasticsearch-{{ elk_version }}-amd64.deb"
+        dest: "/tmp/elasticsearch-{{ elk_version }}-amd64.deb"
+        timeout: 300
+
+    - name: Download Logstash .deb from Yandex mirror
+      get_url:
+        url: "https://mirror.yandex.ru/mirrors/elastic/7/pool/main/l/logstash/logstash-{{ elk_version }}-amd64.deb"
+        dest: "/tmp/logstash-{{ elk_version }}-amd64.deb"
+        timeout: 300
+
+    - name: Download Kibana .deb from Yandex mirror
+      get_url:
+        url: "https://mirror.yandex.ru/mirrors/elastic/7/pool/main/k/kibana/kibana-{{ elk_version }}-amd64.deb"
+        dest: "/tmp/kibana-{{ elk_version }}-amd64.deb"
+        timeout: 300
+
+    - name: Install Elasticsearch
+      apt:
+        deb: "/tmp/elasticsearch-{{ elk_version }}-amd64.deb"
+        state: present
+
+    - name: Install Logstash
+      apt:
+        deb: "/tmp/logstash-{{ elk_version }}-amd64.deb"
+        state: present
+
+    - name: Install Kibana
+      apt:
+        deb: "/tmp/kibana-{{ elk_version }}-amd64.deb"
+        state: present
+
+    - name: Configure Elasticsearch
+      copy:
+        dest: /etc/elasticsearch/elasticsearch.yml
+        content: |
+          cluster.name: elk-cluster
+          node.name: elk-node-1
+          network.host: 127.0.0.1
+          http.port: 9200
+          discovery.type: single-node
+          xpack.security.enabled: false
+
+    - name: Configure Elasticsearch JVM heap size
+      copy:
+        dest: /etc/elasticsearch/jvm.options.d/heap.options
+        content: |
+          -Xms1g
+          -Xmx1g
+
+    - name: Create systemd override directory
+      file:
+        path: /etc/systemd/system/elasticsearch.service.d
+        state: directory
+        mode: '0755'
+
+
+    - name: Set ES_JAVA_HOME for systemd
+      copy:
+        dest: /etc/systemd/system/elasticsearch.service.d/override.conf
+        content: |
+          [Service]
+          Environment="ES_JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64"
+          Environment="JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64"
+
+    - name: Reload systemd daemon
+      systemd:
+        daemon_reload: yes
+
+    - name: Increase vm.max_map_count (required for Elasticsearch)
+      sysctl:
+        name: vm.max_map_count
+        value: '262144'
+        state: present
+        reload: yes
+
+    - name: Configure Kibana
+      copy:
+        dest: /etc/kibana/kibana.yml
+        content: |
+          server.port: 5601
+          server.host: "0.0.0.0"
+          elasticsearch.hosts: ["http://localhost:9200"]
+
+    - name: Configure Logstash beats input
+      copy:
+        dest: /etc/logstash/conf.d/beats.conf
+        content: |
+          input {
+            beats {
+              port => 5044
+            }
+          }
+          output {
+            elasticsearch {
+              hosts => ["http://localhost:9200"]
+              index => "filebeat-%{+YYYY.MM.dd}"
+            }
+          }
+
+    - name: Fix permissions on all Elasticsearch directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: elasticsearch
+        group: elasticsearch
+        mode: '0755'
+        recurse: yes
+      loop:
+        - /usr/share/elasticsearch
+        - /etc/elasticsearch
+        - /var/lib/elasticsearch
+        - /var/log/elasticsearch
+
+    - name: Start and enable Elasticsearch
+      service:
+        name: elasticsearch
+        state: started
+        enabled: yes
+
+    - name: Wait for Elasticsearch to be ready
+      wait_for:
+        port: 9200
+        delay: 20
+        timeout: 180
+
+    - name: Start and enable Logstash
+      service:
+        name: logstash
+        state: started
+        enabled: yes
+
+    - name: Start and enable Kibana
+      service:
+        name: kibana
+        state: started
+        enabled: yes

@@ -1,0 +1,52 @@
+---
+- name: Install and configure Zabbix Agent on servers
+  hosts: webservers:elk
+  become: yes
+  gather_facts: yes
+
+  vars:
+    zabbix_server_ip: "192.168.1.33"
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install prerequisites
+      apt:
+        name:
+          - wget
+          - gnupg2
+        state: present
+
+    - name: Add Zabbix repository
+      shell: |
+        wget https://repo.zabbix.com/zabbix/6.0/ubuntu/pool/main/z/zabbix-release/zabbix-release_6.0-4+ubuntu22.04_all.deb
+        dpkg -i zabbix-release_6.0-4+ubuntu22.04_all.deb
+        apt update
+      args:
+        creates: /etc/apt/sources.list.d/zabbix.list
+
+    - name: Install Zabbix Agent
+      apt:
+        name: zabbix-agent
+        state: present
+
+    - name: Configure Zabbix Agent
+      lineinfile:
+        path: /etc/zabbix/zabbix_agentd.conf
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: '^Server=', line: 'Server={{ zabbix_server_ip }}' }
+        - { regexp: '^ServerActive=', line: 'ServerActive={{ zabbix_server_ip }}' }
+        - { regexp: '^Hostname=', line: 'Hostname={{ inventory_hostname }}' }
+      notify: Restart Zabbix Agent
+
+  handlers:
+    - name: Restart Zabbix Agent
+      service:
+        name: zabbix-agent
+        state: restarted
+        enabled: yes
