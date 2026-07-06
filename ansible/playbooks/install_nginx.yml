@@ -18,10 +18,10 @@
         name: nginx
         state: started
         enabled: yes
-
-    - name: Create custom index.html
-      copy:
-        content: "<h1>Welcome to {{ inventory_hostname }}</h1>"
+        
+    - name: Deploy website with template
+      template:
+        src: templates/index.html.j2
         dest: /var/www/html/index.html
         owner: www-data
         group: www-data

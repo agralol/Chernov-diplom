@@ -738,9 +738,9 @@ ssh -L 5601:elk.ru-central1.internal:5601 -J ubuntu@<BASTION_IP> ubuntu@elk
 ansible/playbooks/install_elk.yml
 ansible/playbooks/install_filebeat.yml
 
-### 7. Установка Zabbix Agent на серверы
+## 7. Установка Zabbix Agent на серверы
 
-## 7.1 Playbook для установки Zabbix Agent
+### 7.1 Playbook для установки Zabbix Agent
 Установил Zabbix Agent на web1, web2 и elk для отправки метрик (CPU, RAM, Disk, сеть) на Zabbix Server:
 
 ```yaml
